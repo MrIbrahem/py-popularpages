@@ -180,6 +180,7 @@ class ReportUpdater:
             self.i18n.msg("edit-summary"),
             section_number=section_number,
             file_name=f"{config.Name}.wikitext",
+            month=self.month_date.year_month,
         )
 
     async def load_data_and_total_views(
