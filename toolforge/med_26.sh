@@ -3,7 +3,7 @@
 # use bash strict mode
 set -euo pipefail
 
-source www/python/venv/bin/activate
+source ~/www/python/venv/bin/activate
 
 # toolforge-jobs run med-26 --image python3.13 --command "~/med_26.sh" --mem 1G
 cd ~/REPOS_2026/py-popularpages

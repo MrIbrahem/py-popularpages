@@ -150,7 +150,7 @@ def _extract_month_from_path(db_path: Path) -> str:
     return match.group(2)
 
 
-def _build_yearly_data(db_paths: list[Path]) -> dict[str, dict[str, int]]:
+def _build_yearly_data(db_paths: list[Path], limit: int | None = None) -> dict[str, dict[str, int]]:
     """
     Combine multiple monthly SQLite caches into a single yearly structure.
 
@@ -162,10 +162,14 @@ def _build_yearly_data(db_paths: list[Path]) -> dict[str, dict[str, int]]:
     Args:
         db_paths (list[Path]): Sorted list of ``YYYY-MM.sqlite3`` paths for
             a single wiki and year.
+        limit (int | None): If set, only keep the top N titles by total views
+            (summed across all months). Titles are ranked by their yearly total
+            and only the highest-viewed titles are retained.
 
     Returns:
         dict[str, dict[str, int]]: ``{title: {month: views}}`` for every
-            title found across all months.
+            title found across all months (or the top ``limit`` titles if
+            ``limit`` is set).
     """
     yearly: dict[str, dict[str, int]] = defaultdict(dict)
 
@@ -178,6 +182,17 @@ def _build_yearly_data(db_paths: list[Path]) -> dict[str, dict[str, int]]:
 
         for title, views in title_views.items():
             yearly[title][month] = views
+
+    if limit is not None and len(yearly) > limit:
+        # Sort titles by their total views across all months (descending)
+        titles_by_total = sorted(
+            yearly.items(),
+            key=lambda item: sum(item[1].values()),
+            reverse=True,
+        )
+        # Keep only the top N titles
+        yearly = dict(titles_by_total[:limit])
+        logger.info("    Limited to top %s titles (from %s total)", f"{limit:,}", f"{len(titles_by_total):,}")
 
     return dict(yearly)
 
@@ -212,6 +227,7 @@ def export_yearly_json(
     output_dir: Path | None = None,
     wiki_filter: str | None = None,
     year_filter: int | None = None,
+    limit: int | None = 1000,
     dry_run: bool = False,
 ) -> list[Path]:
     """
@@ -224,6 +240,9 @@ def export_yearly_json(
             the same ``views_dir`` (alongside the SQLite files).
         wiki_filter (str | None): Only process this wiki code.
         year_filter (int | None): Only process this year.
+        limit (int | None): Maximum number of titles to include per wiki/year,
+            ranked by total views across all months. Defaults to 1000. Set to
+            ``None`` to include all titles.
         dry_run (bool): If True, log what would happen without writing.
 
     Returns:
@@ -235,7 +254,7 @@ def export_yearly_json(
     wiki_year_dbs = _discover_db_files(views_dir, wiki_filter, year_filter)
 
     if not wiki_year_dbs:
-        logger.info("No SQLite databases found to export.")
+        logger.info("No SQLite databases found to export. in %s", views_dir)
         return []
 
     written_files: list[Path] = []
@@ -258,7 +277,7 @@ def export_yearly_json(
                 len(db_paths),
             )
 
-            yearly_data = _build_yearly_data(db_paths)
+            yearly_data = _build_yearly_data(db_paths, limit=limit)
 
             output_path = out_dir / wiki_code / f"{year}.json"
             _write_json(yearly_data, output_path, dry_run)
@@ -298,6 +317,13 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Limit export to this year (e.g. 2026).",
     )
     parser.add_argument(
+        "--limit",
+        type=int,
+        default=1000,
+        metavar="N",
+        help="Maximum number of titles to include per wiki/year, ranked by total views (default: 1000). Use 0 for no limit.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Log what would happen without writing any files.",
@@ -316,11 +342,15 @@ def main(argv: list[str] | None = None) -> int:
 
     views_dir = args.views_dir or app_config.data_paths.views_data_dir
 
+    # Convert --limit 0 to None (no limit)
+    limit = None if args.limit == 0 else args.limit
+
     written = export_yearly_json(
         views_dir=views_dir,
         output_dir=args.output_dir,
         wiki_filter=args.wiki,
         year_filter=args.year,
+        limit=limit,
         dry_run=args.dry_run,
     )
 
