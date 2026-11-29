@@ -134,6 +134,7 @@ def _read_monthly_views(db_path: Path, limit: int | None = None) -> dict[str, in
         with db._Session() as session:
             query = select(PageView.title, PageView.views)
             if limit is not None:
+                limit = limit * 5
                 # SQL-level filtering: ORDER BY views DESC LIMIT N
                 # This avoids loading all titles into memory
                 query = query.order_by(PageView.views.desc()).limit(limit)
