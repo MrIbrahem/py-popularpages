@@ -15,10 +15,20 @@ import asyncio
 import logging
 import re
 import sys
+from datetime import datetime
 
 from popularpages.report_updater import ReportUpdater
 
 logger = logging.getLogger(__name__)
+
+
+def valid_year_month(value: str) -> str:
+    # Validate YYYY-MM format strictly
+    try:
+        datetime.strptime(value, "%Y-%m")
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"Invalid month '{value}'. Expected YYYY-MM.") from exc
+    return value
 
 
 def main() -> None:
@@ -45,6 +55,15 @@ def main() -> None:
         action="store_true",
         help="Enable DEBUG-level logging (default: INFO).",
     )
+
+    parser.add_argument(
+        "--month",
+        type=valid_year_month,
+        required=False,
+        metavar="YYYY-MM",
+        help="Dump month in YYYY-MM format, e.g., 2026-10.",
+    )
+
     args = parser.parse_args()
 
     if not re.match(r"^\w+\.\w+$", args.wiki):
@@ -57,7 +76,11 @@ def main() -> None:
         args.wiki,
         args.dry_run,
     )
-    updater = ReportUpdater(args.wiki, dry_run=args.dry_run)
+    updater = ReportUpdater(
+        args.wiki,
+        dry_run=args.dry_run,
+        month=args.month,
+    )
     project_config = updater.wiki_repository.get_project(args.project)
 
     if not project_config:

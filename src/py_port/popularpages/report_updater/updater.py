@@ -26,7 +26,12 @@ class ReportUpdater:
     Responsible for creating reports for one or more WikiProjects on a wiki.
     """
 
-    def __init__(self, wiki: str = "en.wikipedia", dry_run: bool = False):
+    def __init__(
+        self,
+        wiki: str = "en.wikipedia",
+        dry_run: bool = False,
+        month: str | None = None,
+    ) -> None:
         """
         Initialize the report updater for a single wiki.
 
@@ -45,7 +50,7 @@ class ReportUpdater:
         self.i18n = self.wiki_repository.i18n
         logger.info("ReportUpdater initialized for wiki '%s' (dry_run=%s)", wiki, dry_run)
 
-        self.month_date = MonthDate.load()
+        self.month_date = MonthDate.from_str(month) if month else MonthDate.load()
 
         self.env = Environment(loader=FileSystemLoader(str(app_config.paths.views_dir)))
         self._register_template_helpers()
@@ -180,6 +185,7 @@ class ReportUpdater:
             self.i18n.msg("edit-summary"),
             section_number=section_number,
             file_name=f"{config.Name}.wikitext",
+            month=self.month_date.year_month,
         )
 
     async def load_data_and_total_views(

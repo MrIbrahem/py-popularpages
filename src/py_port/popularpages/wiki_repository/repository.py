@@ -337,6 +337,7 @@ class WikiRepository:
         summary: str | None = None,
         section_number: int | None = None,
         file_name: str | None = None,
+        month: str | None = None,
     ) -> dict | None:
         """
         Update a wiki page with the given text.
@@ -367,7 +368,7 @@ class WikiRepository:
 
         summary = summary or self.i18n.msg("edit-summary")
 
-        self._write_wikitext(page_title, text, file=file_name)
+        self._write_wikitext(page_title, text, file=file_name, month=month)
 
         if self.dry_run:
             logger.info(
@@ -409,7 +410,13 @@ class WikiRepository:
 
         return result
 
-    def _write_wikitext(self, page_title: str, text: str, file: str | None = None) -> None:
+    def _write_wikitext(
+        self,
+        page_title: str,
+        text: str,
+        file: str | None = None,
+        month: str | None = None,
+    ) -> None:
         """
         Persist the rendered wikitext to the logs folder when in dry-run mode.
 
@@ -422,7 +429,9 @@ class WikiRepository:
             safe_title = re.sub(r"[^\w.\-]+", "_", page_title)
             file = f"{safe_title}.wikitext"
 
-        out_path = self.log_dir / self.wiki / file
+        _path = self.log_dir / month if month else self.log_dir
+
+        out_path = _path / self.wiki / file
 
         try:
             out_path.parent.mkdir(parents=True, exist_ok=True)

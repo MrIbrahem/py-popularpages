@@ -89,7 +89,7 @@ class ProjectPathsConfig:
         base_dir = Path(__file__).parent.parent.parent
         return cls(
             base_dir=base_dir,
-            views_dir=base_dir / "views",
+            views_dir=base_dir / "jinja_views",
             messages_dir=base_dir / "messages",
             wikis_config_file=base_dir / "config" / "wikis.yaml",
         )
