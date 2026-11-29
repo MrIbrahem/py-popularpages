@@ -112,23 +112,31 @@ def _discover_db_files(
     return dict(result)
 
 
-def _read_monthly_views(db_path: Path) -> dict[str, int]:
+def _read_monthly_views(db_path: Path, limit: int | None = None) -> dict[str, int]:
     """
-    Read all title -> views pairs from a single monthly SQLite cache.
+    Read title -> views pairs from a single monthly SQLite cache.
 
     Uses the existing :class:`PageviewsDb` / :class:`PageView` model so the
     read path is identical to the rest of the application.
 
     Args:
         db_path (Path): Path to the ``YYYY-MM.sqlite3`` file.
+        limit (int | None): If set, only return the top N titles by views
+            (descending order). This significantly reduces memory usage for
+            large databases.
 
     Returns:
-        dict[str, int]: ``{title: views}`` for every row in the cache.
+        dict[str, int]: ``{title: views}`` for every row in the cache (or
+            the top ``limit`` titles if specified).
     """
     db = PageviewsDb(db_path)
     try:
         with db._Session() as session:
             query = select(PageView.title, PageView.views)
+            if limit is not None:
+                # SQL-level filtering: ORDER BY views DESC LIMIT N
+                # This avoids loading all titles into memory
+                query = query.order_by(PageView.views.desc()).limit(limit)
             rows = session.execute(query).all()
             return {title: views for title, views in rows}
     finally:
@@ -154,7 +162,7 @@ def _build_yearly_data(db_paths: list[Path], limit: int | None = None) -> dict[s
     """
     Combine multiple monthly SQLite caches into a single yearly structure.
 
-    For each database file, reads all title -> views pairs and merges them
+    For each database file, reads title -> views pairs and merges them
     into a per-title dict keyed by two-digit month string. Titles that appear
     in multiple months accumulate their monthly counts under separate month
     keys.
@@ -162,14 +170,14 @@ def _build_yearly_data(db_paths: list[Path], limit: int | None = None) -> dict[s
     Args:
         db_paths (list[Path]): Sorted list of ``YYYY-MM.sqlite3`` paths for
             a single wiki and year.
-        limit (int | None): If set, only keep the top N titles by total views
-            (summed across all months). Titles are ranked by their yearly total
-            and only the highest-viewed titles are retained.
+        limit (int | None): If set, only keep the top N titles by views from
+            each monthly database (SQL-level filtering to reduce memory).
+            After merging all months, the final result is re-limited to the
+            top N titles by total yearly views.
 
     Returns:
-        dict[str, dict[str, int]]: ``{title: {month: views}}`` for every
-            title found across all months (or the top ``limit`` titles if
-            ``limit`` is set).
+        dict[str, dict[str, int]]: ``{title: {month: views}}`` for the
+            top ``limit`` titles (or all titles if ``limit`` is None).
     """
     yearly: dict[str, dict[str, int]] = defaultdict(dict)
 
@@ -177,12 +185,14 @@ def _build_yearly_data(db_paths: list[Path], limit: int | None = None) -> dict[s
         month = _extract_month_from_path(db_path)
         logger.info("  Reading %s (%s)...", db_path.name, month)
 
-        title_views = _read_monthly_views(db_path)
+        # Pass limit to SQL query to avoid loading all titles into memory
+        title_views = _read_monthly_views(db_path, limit=limit)
         logger.info("    %s titles loaded", f"{len(title_views):,}")
 
         for title, views in title_views.items():
             yearly[title][month] = views
 
+    # After merging all months, re-limit by total yearly views
     if limit is not None and len(yearly) > limit:
         # Sort titles by their total views across all months (descending)
         titles_by_total = sorted(
