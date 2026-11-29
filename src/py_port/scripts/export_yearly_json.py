@@ -138,7 +138,7 @@ def _read_monthly_views(db_path: Path, limit: int | None = None) -> dict[str, in
                 # This avoids loading all titles into memory
                 query = query.order_by(PageView.views.desc()).limit(limit)
             rows = session.execute(query).all()
-            return {title: views for title, views in rows}
+            return {title.replace("_", " "): views for title, views in rows}
     finally:
         db.close_db()
 
