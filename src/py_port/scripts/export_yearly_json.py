@@ -45,11 +45,10 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from sqlalchemy import select
-
 from popularpages.config import app_config
 from popularpages.pageviews.pageviews_db import PageviewsDb
 from popularpages.pageviews.pageviews_models import PageView
+from sqlalchemy import select
 
 logger = logging.getLogger(f"popularpages.{__name__}")
 
