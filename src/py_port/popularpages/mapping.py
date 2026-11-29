@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import calendar
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -17,7 +18,7 @@ class MonthDate:
     end: date
 
     @property
-    def year_month(self):
+    def year_month(self) -> str:
         return self.start.strftime("%Y-%m")
 
     @property
@@ -25,19 +26,30 @@ class MonthDate:
         return (self.end - self.start).days + 1
 
     @classmethod
+    def for_year_month(cls, year: int, month: int) -> MonthDate:
+        # Compute first and last calendar days of the target year/month
+        start = date(year, month, 1)
+        last_day = calendar.monthrange(year, month)[1]
+        end = date(year, month, last_day)
+        return cls(start=start, end=end)
+
+    @classmethod
     def from_today(cls, today: date) -> MonthDate:
-        end = today.replace(day=1) - timedelta(days=1)
-        start = end.replace(day=1)
-        return cls(
-            start=start,
-            end=end,
-        )
+        # Default to the previous calendar month relative to today
+        prev_month_last_day = today.replace(day=1) - timedelta(days=1)
+        return cls.for_year_month(prev_month_last_day.year, prev_month_last_day.month)
 
     @classmethod
     def load(cls) -> MonthDate:
-        # NOTE: dont use date.today(), use datetime.now(timezone.utc).date() instead to avoid timezone issues.
+        # Use UTC date to avoid local timezone boundary shifts
         today = datetime.now(timezone.utc).date()
         return cls.from_today(today)
+
+    @classmethod
+    def from_str(cls, str_date: str) -> MonthDate:
+        """Parse a YYYY-MM string (e.g., '2026-10') into that exact month's start and end dates."""
+        parsed = datetime.strptime(str_date, "%Y-%m")
+        return cls.for_year_month(parsed.year, parsed.month)
 
 
 @dataclass

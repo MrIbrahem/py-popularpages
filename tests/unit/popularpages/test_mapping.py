@@ -40,6 +40,11 @@ class TestPreviousMonthRange:
         days_in_month = (obj.end - obj.start).days + 1
         assert days_in_month == 28
 
+    def test_from_str(self):
+        obj = MonthDate.from_str("2023-05")
+        assert obj.start == date(2023, 5, 1)
+        assert obj.end == date(2023, 5, 31)
+
 
 class TestProjectReportTitles:
     """
