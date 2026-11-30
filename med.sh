@@ -3,7 +3,7 @@
 # use bash strict mode
 set -euo pipefail
 
-source www/python/venv/bin/activate
+source ~/www/python/venv/bin/activate
 
 # toolforge-jobs run test --image python3.11 --command "~/REPOS_2026/py-popularpages/test.sh"
 cd ~/REPOS_2026/py-popularpages
